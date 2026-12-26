@@ -8,7 +8,8 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test:sarvam": "tsx scripts/test-sarvam.ts"
+    "test:sarvam": "tsx scripts/test-sarvam.ts",
+    "test:voice": "tsx scripts/test-voice.ts"
   },
   "keywords": [],
   "author": "",

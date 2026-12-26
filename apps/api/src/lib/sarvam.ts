@@ -54,3 +54,101 @@ export async function sarvamChat(options: {
 
   return content;
 }
+
+export async function sarvamTextToSpeech(options: {
+  text: string;
+  languageCode?: string;
+  speaker?: string;
+  pace?: number;
+}): Promise<string> {
+  const response = await fetch(`${SARVAM_BASE_URL}/text-to-speech`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "api-subscription-key": env.SARVAM_API_KEY,
+    },
+    body: JSON.stringify({
+      text: options.text.slice(0, 2500),
+      model: "bulbul:v4-flash",
+      language_code: options.languageCode ?? "hi-IN",
+      speaker: options.speaker ?? "kavya_hi_conversational",
+      pace: options.pace ?? 1.0,
+      speech_sample_rate: 22050,
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => "Unknown error");
+    throw new Error(`Sarvam TTS error (${response.status}): ${errorText}`);
+  }
+
+  const data = (await response.json()) as { audios?: string[] };
+  const audioBase64 = data.audios?.[0];
+
+  if (!audioBase64) {
+    throw new Error("Sarvam TTS returned no audio");
+  }
+
+  return audioBase64;
+}
+
+export async function sarvamTranscribeAudio(options: {
+  audioBuffer: Buffer;
+  filename: string;
+  mimeType: string;
+  languageCode?: string;
+  mode?: "transcribe" | "translate" | "verbatim" | "translit" | "codemix";
+}): Promise<{ transcript: string; languageCode?: string }> {
+  const form = new FormData();
+  const blob = new Blob([new Uint8Array(options.audioBuffer)], {
+    type: options.mimeType,
+  });
+  form.append("file", blob, options.filename);
+  form.append("model", "saaras:v4");
+  form.append("mode", options.mode ?? "codemix");
+
+  if (options.languageCode) {
+    form.append("language_code", options.languageCode);
+  }
+
+  form.append(
+    "keyterms",
+    JSON.stringify([
+      "rupaye",
+      "rupees",
+      "auto",
+      "chai",
+      "UPI",
+      "GPay",
+      "PhonePe",
+      "Swiggy",
+      "Zomato",
+    ]),
+  );
+
+  const response = await fetch(`${SARVAM_BASE_URL}/speech-to-text`, {
+    method: "POST",
+    headers: {
+      "api-subscription-key": env.SARVAM_API_KEY,
+    },
+    body: form,
+    signal: AbortSignal.timeout(30_000),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => "Unknown error");
+    throw new Error(`Sarvam STT error (${response.status}): ${errorText}`);
+  }
+
+  const data = (await response.json()) as {
+    transcript?: string;
+    language_code?: string;
+  };
+
+  if (!data.transcript) {
+    throw new Error("Sarvam STT returned an empty transcript");
+  }
+
+  return { transcript: data.transcript, languageCode: data.language_code };
+}
