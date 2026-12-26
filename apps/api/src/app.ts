@@ -1,0 +1,35 @@
+import cors from "cors";
+import express, { type NextFunction, type Request, type Response } from "express";
+import { env } from "./config/env.js";
+import { expenseRouter } from "./features/expenses/expense.routes.js";
+import { HttpError } from "./lib/http-error.js";
+
+export const app = express();
+
+app.use(cors({ origin: env.CLIENT_URL }));
+app.use(express.json({ limit: "1mb" }));
+
+app.get("/api/health", (_req, res) => {
+  res.json({ status: "ok" });
+});
+
+app.use("/api/expenses", expenseRouter);
+
+// 404 handler for unknown routes
+app.use((_req, _res, next) => {
+  next(new HttpError(404, "Route not found"));
+});
+
+// Centralized error handler (must have 4 args)
+app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  if (err instanceof HttpError) {
+    res.status(err.statusCode).json({
+      error: err.message,
+      ...(err.details ? { details: err.details } : {}),
+    });
+    return;
+  }
+
+  console.error("Unhandled error:", err);
+  res.status(500).json({ error: "Internal server error" });
+});
