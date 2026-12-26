@@ -9,6 +9,7 @@ export type ChatMessage = {
 
 type ChatCompletionResponse = {
   choices?: Array<{
+    finish_reason?: string | null;
     message?: { content?: string | null };
   }>;
 };
@@ -29,7 +30,7 @@ export async function sarvamChat(options: {
       model: "sarvam-105b",
       messages: options.messages,
       temperature: options.temperature ?? 0.1,
-      max_tokens: options.maxTokens ?? 1024,
+      max_tokens: options.maxTokens ?? 2048,
       reasoning_effort: options.reasoningEffort ?? null,
       stream: false,
     }),
@@ -42,10 +43,13 @@ export async function sarvamChat(options: {
   }
 
   const data = (await response.json()) as ChatCompletionResponse;
-  const content = data.choices?.[0]?.message?.content;
+  const choice = data.choices?.[0];
+  const content = choice?.message?.content;
 
   if (!content) {
-    throw new Error("Sarvam Chat API returned empty content");
+    throw new Error(
+      `Sarvam Chat API returned empty content (finish_reason: ${choice?.finish_reason ?? "unknown"})`,
+    );
   }
 
   return content;
