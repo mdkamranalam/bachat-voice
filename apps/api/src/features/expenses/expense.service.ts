@@ -1,5 +1,6 @@
-import { randomUUID } from "node:crypto";
+import { Prisma, type Expense } from "@prisma/client";
 import { HttpError } from "../../lib/http-error.js";
+import { prisma } from "../../lib/prisma.js";
 import { extractExpensesFromText } from "./expense.parser.js";
 import type {
   ExtractedTransaction,
@@ -7,76 +8,122 @@ import type {
   UpdateExpenseInput,
 } from "./expense.schema.js";
 
-export type ExpenseRecord = ExtractedTransaction & {
-  id: string;
-  sourceText?: string;
-  createdAt: string;
-  updatedAt: string;
-};
+function toDateOnly(dateStr: string): Date {
+  return new Date(`${dateStr}T00:00:00.000Z`);
+}
 
-// Temporary in-memory store (replaced by Prisma in Phase 4)
-const expensesStore = new Map<string, ExpenseRecord>();
+function serializeExpense(row: Expense) {
+  return {
+    id: row.id,
+    amount: row.amount.toFixed(2),
+    currency: row.currency,
+    category: row.category,
+    description: row.description,
+    merchant: row.merchant,
+    paymentMethod: row.paymentMethod,
+    transactionDate: row.transactionDate.toISOString().slice(0, 10),
+    sourceText: row.sourceText,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
 
 export const expenseService = {
   async extract(text: string) {
     return extractExpensesFromText(text);
   },
 
-  confirmMany(transactions: ExtractedTransaction[], sourceText?: string) {
-    const now = new Date().toISOString();
-    const created: ExpenseRecord[] = transactions.map((tx) => {
-      const record: ExpenseRecord = {
-        ...tx,
-        id: randomUUID(),
-        sourceText,
-        createdAt: now,
-        updatedAt: now,
+  async confirmMany(transactions: ExtractedTransaction[], sourceText?: string) {
+    const saved = await prisma.$transaction(
+      transactions.map((tx) =>
+        prisma.expense.create({
+          data: {
+            amount: new Prisma.Decimal(tx.amount.toFixed(2)),
+            currency: tx.currency,
+            category: tx.category,
+            description: tx.description,
+            merchant: tx.merchant ?? null,
+            paymentMethod: tx.paymentMethod,
+            transactionDate: toDateOnly(tx.transactionDate),
+            sourceText: sourceText ?? null,
+          },
+        }),
+      ),
+    );
+    return saved.map(serializeExpense);
+  },
+
+  async list(filters: ListExpensesQuery) {
+    const where: Prisma.ExpenseWhereInput = {};
+
+    if (filters.category) where.category = filters.category;
+
+    if (filters.from || filters.to) {
+      where.transactionDate = {
+        ...(filters.from ? { gte: toDateOnly(filters.from) } : {}),
+        ...(filters.to ? { lte: toDateOnly(filters.to) } : {}),
       };
-      expensesStore.set(record.id, record);
-      return record;
-    });
-    return created;
-  },
-
-  list(filters: ListExpensesQuery) {
-    const search = filters.search?.toLowerCase();
-
-    return Array.from(expensesStore.values())
-      .filter((item) => {
-        if (filters.category && item.category !== filters.category)
-          return false;
-        if (filters.from && item.transactionDate < filters.from) return false;
-        if (filters.to && item.transactionDate > filters.to) return false;
-        if (
-          search &&
-          !item.description.toLowerCase().includes(search) &&
-          !(item.merchant?.toLowerCase().includes(search) ?? false)
-        ) {
-          return false;
-        }
-        return true;
-      })
-      .sort((a, b) => b.transactionDate.localeCompare(a.transactionDate));
-  },
-
-  update(id: string, patch: UpdateExpenseInput) {
-    const existing = expensesStore.get(id);
-    if (!existing) {
-      throw new HttpError(404, "Expense not found");
     }
 
-    const updated: ExpenseRecord = {
-      ...existing,
-      ...patch,
-      updatedAt: new Date().toISOString(),
-    };
-    expensesStore.set(id, updated);
-    return updated;
+    if (filters.search) {
+      where.OR = [
+        { description: { contains: filters.search, mode: "insensitive" } },
+        { merchant: { contains: filters.search, mode: "insensitive" } },
+      ];
+    }
+
+    const rows = await prisma.expense.findMany({
+      where,
+      orderBy: [{ transactionDate: "desc" }, { createdAt: "desc" }],
+    });
+
+    return rows.map(serializeExpense);
   },
 
-  remove(id: string) {
-    if (!expensesStore.delete(id)) {
-      throw new HttpError(404, "Expense not found");
+  async update(id: string, patch: UpdateExpenseInput) {
+    try {
+      const data: Prisma.ExpenseUpdateInput = {
+        ...(patch.amount !== undefined
+          ? { amount: new Prisma.Decimal(patch.amount.toFixed(2)) }
+          : {}),
+        ...(patch.currency !== undefined ? { currency: patch.currency } : {}),
+        ...(patch.category !== undefined ? { category: patch.category } : {}),
+        ...(patch.description !== undefined
+          ? { description: patch.description }
+          : {}),
+        ...(patch.merchant !== undefined ? { merchant: patch.merchant } : {}),
+        ...(patch.paymentMethod !== undefined
+          ? { paymentMethod: patch.paymentMethod }
+          : {}),
+        ...(patch.transactionDate !== undefined
+          ? { transactionDate: toDateOnly(patch.transactionDate) }
+          : {}),
+      };
+
+      const row = await prisma.expense.update({ where: { id }, data });
+      return serializeExpense(row);
+    } catch (err) {
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === "P2025"
+      ) {
+        throw new HttpError(404, "Expense not found");
+      }
+      throw err;
+    }
+  },
+
+  async remove(id: string) {
+    try {
+      await prisma.expense.delete({ where: { id } });
+    } catch (err) {
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === "P2025"
+      ) {
+        throw new HttpError(404, "Expense not found");
+      }
+      throw err;
     }
   },
 };
