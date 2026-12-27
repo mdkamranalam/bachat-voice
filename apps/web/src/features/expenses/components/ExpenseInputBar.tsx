@@ -1,0 +1,113 @@
+import { Mic, Send, Loader2 } from "lucide-react";
+import { type FormEvent } from "react";
+
+type Props = {
+  value: string;
+  language: "hi" | "en" | "hinglish";
+  onChange: (val: string) => void;
+  onSubmit: (text: string) => void;
+  onMicClick: () => void;
+  isExtracting: boolean;
+};
+
+const PLACEHOLDERS: Record<Props["language"], string> = {
+  hi: '"आज मैंने 250 रुपये लंच पे खर्च किए"',
+  hinglish: '"Aaj 250 lunch aur 120 auto pe kharch kiye"',
+  en: '"I spent 250 on lunch today"',
+};
+
+const LEFT_BARS = [10, 18, 12, 26, 38, 22, 32, 16, 20, 10];
+const RIGHT_BARS = [10, 20, 16, 32, 22, 38, 26, 12, 18, 10];
+
+export function ExpenseInputBar({
+  value,
+  language,
+  onChange,
+  onSubmit,
+  onMicClick,
+  isExtracting,
+}: Props) {
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    const trimmed = value.trim();
+    if (!trimmed || isExtracting) return;
+    onSubmit(trimmed);
+  }
+
+  return (
+    <section className="flex h-full flex-col justify-center rounded-3xl border border-[#E6E4F5] bg-[#F2F1FC] p-5 text-center sm:p-6">
+      {/* Waveform + Centered Glowing Mic */}
+      <div className="mb-3 flex items-center justify-center gap-2.5 sm:gap-4">
+        <div className="hidden items-center gap-1.5 min-[380px]:flex" aria-hidden="true">
+          {LEFT_BARS.map((h, i) => (
+            <span
+              key={`l-${i}`}
+              className={`w-1 rounded-full bg-[#B9B2F0] ${i < 3 ? "hidden sm:block" : ""}`}
+              style={{ height: `${h}px`, opacity: 0.45 + (h / 40) * 0.5 }}
+            />
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={onMicClick}
+          title="Voice recording (Saaras v4 — coming in Phase 7)"
+          className="relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-white p-1.5 shadow-[0_8px_24px_-6px_rgba(79,70,229,0.45)] ring-1 ring-[#E2DFFC] transition hover:scale-105 active:scale-95"
+        >
+          <span className="bv-mic-gradient flex h-full w-full items-center justify-center rounded-full text-white">
+            <Mic className="h-8 w-8" strokeWidth={2.2} />
+          </span>
+        </button>
+
+        <div className="hidden items-center gap-1.5 min-[380px]:flex" aria-hidden="true">
+          {RIGHT_BARS.map((h, i) => (
+            <span
+              key={`r-${i}`}
+              className={`w-1 rounded-full bg-[#B9B2F0] ${i >= RIGHT_BARS.length - 3 ? "hidden sm:block" : ""}`}
+              style={{ height: `${h}px`, opacity: 0.45 + (h / 40) * 0.5 }}
+            />
+          ))}
+        </div>
+      </div>
+
+      <h2 className="text-base font-bold text-[#151238]">
+        Tap to Speak Your Expense
+      </h2>
+      <p className="mt-0.5 text-xs italic text-[#6B688A]">
+        {PLACEHOLDERS[language]}
+      </p>
+
+      {/* Clean inline text input for typing right away */}
+      <form
+        onSubmit={handleSubmit}
+        className="mx-auto mt-5 flex w-full max-w-xl items-center gap-2 rounded-2xl border border-[#DFDCF2] bg-white p-1.5 shadow-sm focus-within:border-[#4B3BE0] focus-within:ring-2 focus-within:ring-[#4B3BE0]/15"
+      >
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="Or type your expense here…"
+          className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-[#151238] placeholder:text-[#8E8BA8] focus:outline-none"
+          disabled={isExtracting}
+        />
+        <button
+          type="submit"
+          disabled={isExtracting || !value.trim()}
+          className="bv-mic-gradient inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold text-white transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          {isExtracting ? (
+            <>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Parsing
+            </>
+          ) : (
+            <>
+              <Send className="h-3.5 w-3.5" />
+              Extract
+            </>
+          )}
+        </button>
+      </form>
+    </section>
+  );
+}
