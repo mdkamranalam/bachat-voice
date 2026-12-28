@@ -1,9 +1,16 @@
 import cors from "cors";
-import express, { type NextFunction, type Request, type Response } from "express";
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+} from "express";
 import { env } from "./config/env.js";
 import { expenseRouter } from "./features/expenses/expense.routes.js";
 import { analyticsRouter } from "./features/analytics/analytics.routes.js";
 import { voiceRouter } from "./features/voice/voice.routes.js";
+import { budgetRouter } from "./features/budgets/budget.routes.js";
+import { goalRouter } from "./features/goals/goal.routes.js";
+import { assistantRouter } from "./features/assistant/assistant.routes.js";
 import { HttpError } from "./lib/http-error.js";
 
 export const app = express();
@@ -18,6 +25,9 @@ app.get("/api/health", (_req, res) => {
 app.use("/api/expenses", expenseRouter);
 app.use("/api/analytics", analyticsRouter);
 app.use("/api/voice", voiceRouter);
+app.use("/api/budgets", budgetRouter);
+app.use("/api/goals", goalRouter);
+app.use("/api/assistant", assistantRouter);
 
 // 404 handler for unknown routes
 app.use((_req, _res, next) => {

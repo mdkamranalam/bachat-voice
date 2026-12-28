@@ -24,6 +24,8 @@ import type {
   ExtractedTransaction,
 } from "../features/expenses/types/expense";
 import { useVoiceRecorder } from "../hooks/useVoiceRecorder";
+import { GoalsPanel } from "../features/goals/GoalsPanel";
+import type { GoalItem } from "../features/expenses/api/expensesApi";
 
 type TabKey = "home" | "transactions" | "goals" | "settings";
 type LangKey = "hi" | "hinglish" | "en";
@@ -47,6 +49,11 @@ export function DashboardPage() {
   const [spokenText, setSpokenText] = useState<string | null>(null);
 
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
+
+  const [goals, setGoals] = useState<GoalItem[]>([]);
+  const [isAsking, setIsAsking] = useState(false);
+  const [assistantAnswer, setAssistantAnswer] = useState<string | null>(null);
+  const [answerAudioUrl, setAnswerAudioUrl] = useState<string | null>(null);
 
   const [monthlyBudget, setMonthlyBudget] = useState<number>(() => {
     const saved = Number(localStorage.getItem(BUDGET_STORAGE_KEY));
@@ -112,13 +119,21 @@ export function DashboardPage() {
 
   const loadData = useCallback(async (cat: ExpenseCategory | "", q: string) => {
     try {
-      const [listRes, monthRes] = await Promise.all([
+      const [listRes, monthRes, budgetRes, goalsRes] = await Promise.all([
         expensesApi.list({ category: cat, search: q }),
         expensesApi.summary("month"),
+        expensesApi.getBudgets(),
+        expensesApi.getGoals(),
       ]);
       setExpenses(listRes.expenses);
       setMonthSummary(monthRes);
-      setError(null);
+      setGoals(goalsRes.goals);
+      const overall = budgetRes.budgets.find((b) => b.category === null);
+      if (overall) {
+        const amt = Number(overall.limitAmt);
+        setMonthlyBudget(amt);
+        setBudgetDraft(String(amt));
+      }
     } catch (err) {
       setError(
         err instanceof Error
@@ -166,12 +181,37 @@ export function DashboardPage() {
     }, 3000);
   }
 
-  function saveBudget() {
+  async function saveBudget() {
     const val = Number(budgetDraft);
     if (!Number.isFinite(val) || val <= 0) return;
+    await expensesApi.upsertBudget(val, null);
     setMonthlyBudget(val);
-    localStorage.setItem(BUDGET_STORAGE_KEY, String(val));
-    showToast(`Monthly budget updated to ${formatINR(val)}`);
+    showToast(`Monthly budget saved (${formatINR(val)})`);
+  }
+
+  async function handleAsk(question: string, speak: boolean) {
+    setIsAsking(true);
+    setError(null);
+    try {
+      const res = await expensesApi.askAssistant(question, language, speak);
+      setAssistantAnswer(res.answer);
+      if (res.audioBase64) {
+        const binary = atob(res.audioBase64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        const blob = new Blob([bytes], { type: res.mimeType || "audio/wav" });
+        setAnswerAudioUrl((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return URL.createObjectURL(blob);
+        });
+      } else {
+        setAnswerAudioUrl(null);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not get answer.");
+    } finally {
+      setIsAsking(false);
+    }
   }
 
   async function handleExtract(text: string) {
@@ -499,44 +539,36 @@ export function DashboardPage() {
             )}
 
             {activeTab === "goals" && (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div className="bv-card-shadow rounded-3xl border border-[#E6E4F5] bg-white p-5">
-                  <h2 className="text-sm font-bold text-[#151238]">
-                    Monthly Budget Limit
-                  </h2>
-                  <p className="mt-1 text-xs text-[#6B688A]">
-                    Set your spending cap for {getMonthLabel()}. (Syncs to
-                    PostgreSQL in Phase 9.)
-                  </p>
-                  <div className="mt-4 flex gap-2">
-                    <input
-                      type="number"
-                      min="1"
-                      value={budgetDraft}
-                      onChange={(e) => setBudgetDraft(e.target.value)}
-                      className="flex-1 rounded-xl border border-[#DFDCF2] bg-[#FAF9FF] px-3 py-2 text-sm font-semibold text-[#151238] focus:border-[#4B3BE0] focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={saveBudget}
-                      className="bv-mic-gradient rounded-xl px-4 py-2 text-xs font-semibold text-white"
-                    >
-                      Save
-                    </button>
-                  </div>
-                </div>
-
-                <div className="bv-card-shadow rounded-3xl border border-dashed border-[#D3CEF3] bg-[#F6F5FD] p-5 text-center">
-                  <Target className="mx-auto mb-2 h-8 w-8 text-[#4B3BE0]" />
-                  <h3 className="text-sm font-bold text-[#151238]">
-                    Savings Goals (Phase 9)
-                  </h3>
-                  <p className="mt-1 text-xs text-[#6B688A]">
-                    Track emergency funds, travel, and custom savings targets
-                    with automatic progress alerts.
-                  </p>
-                </div>
-              </div>
+              <GoalsPanel
+                monthLabel={getMonthLabel()}
+                budgetDraft={budgetDraft}
+                onBudgetDraftChange={setBudgetDraft}
+                onSaveBudget={() => void saveBudget()}
+                goals={goals}
+                onCreateGoal={async (n, t, c) => {
+                  await expensesApi.createGoal({
+                    name: n,
+                    targetAmt: t,
+                    currentAmt: c,
+                  });
+                  await loadData(selectedCategory, search);
+                  showToast("Savings goal added!");
+                }}
+                onContribute={async (id, amt) => {
+                  await expensesApi.contributeGoal(id, amt);
+                  await loadData(selectedCategory, search);
+                  showToast(`Added ${formatINR(amt)} to goal!`);
+                }}
+                onDeleteGoal={async (id) => {
+                  await expensesApi.deleteGoal(id);
+                  await loadData(selectedCategory, search);
+                  showToast("Goal deleted.");
+                }}
+                onAsk={handleAsk}
+                isAsking={isAsking}
+                answer={assistantAnswer}
+                answerAudioUrl={answerAudioUrl}
+              />
             )}
 
             {activeTab === "settings" && (

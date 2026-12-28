@@ -9,6 +9,27 @@ import type {
   ExtractionResult,
 } from "../types/expense";
 
+export type BudgetItem = {
+  id: string;
+  month: string;
+  category: ExpenseCategory | null;
+  limitAmt: string;
+  spent: string;
+  remaining: string;
+  percentUsed: number;
+  status: "ok" | "warning" | "exceeded";
+};
+
+export type GoalItem = {
+  id: string;
+  name: string;
+  targetAmt: string;
+  currentAmt: string;
+  percent: number;
+  targetDate: string | null;
+  createdAt: string;
+};
+
 export const expensesApi = {
   extract(text: string): Promise<ExtractionResult> {
     return apiRequest<ExtractionResult>("/api/expenses/extract", {
@@ -89,5 +110,56 @@ export const expensesApi = {
 
   daily(days = 7): Promise<DailySeriesResponse> {
     return apiRequest<DailySeriesResponse>(`/api/analytics/daily?days=${days}`);
+  },
+
+  getBudgets(): Promise<{ month: string; budgets: BudgetItem[] }> {
+    return apiRequest("/api/budgets");
+  },
+
+  upsertBudget(
+    limitAmt: number,
+    category: ExpenseCategory | null = null,
+  ): Promise<{ budget: { limitAmt: string } }> {
+    return apiRequest("/api/budgets", {
+      method: "PUT",
+      body: JSON.stringify({ category, limitAmt }),
+    });
+  },
+
+  getGoals(): Promise<{ goals: GoalItem[] }> {
+    return apiRequest("/api/goals");
+  },
+
+  createGoal(input: {
+    name: string;
+    targetAmt: number;
+    currentAmt: number;
+  }): Promise<{ goal: GoalItem }> {
+    return apiRequest("/api/goals", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  contributeGoal(id: string, addAmount: number): Promise<{ goal: GoalItem }> {
+    return apiRequest(`/api/goals/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ addAmount }),
+    });
+  },
+
+  deleteGoal(id: string): Promise<void> {
+    return apiRequest(`/api/goals/${id}`, { method: "DELETE" });
+  },
+
+  askAssistant(
+    question: string,
+    language: "hi" | "hinglish" | "en",
+    speak = false,
+  ): Promise<{ answer: string; audioBase64?: string; mimeType?: string }> {
+    return apiRequest("/api/assistant/ask", {
+      method: "POST",
+      body: JSON.stringify({ question, language, speak }),
+    });
   },
 };
