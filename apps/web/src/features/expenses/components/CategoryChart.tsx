@@ -1,4 +1,11 @@
-import { BarChart3, Lightbulb, Sparkles, TrendingUp } from "lucide-react";
+import {
+  BarChart3,
+  Lightbulb,
+  Sparkles,
+  TrendingUp,
+  Volume2,
+  Loader2,
+} from "lucide-react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { formatINR } from "../../../lib/api";
 import type { AnalyticsSummary } from "../types/expense";
@@ -6,12 +13,22 @@ import type { AnalyticsSummary } from "../types/expense";
 type Props = {
   monthSummary: AnalyticsSummary | null;
   monthlyBudget: number;
+  onSpeakSummary: () => void;
+  isSpeaking: boolean;
+  spokenText: string | null;
+  audioUrl: string | null;
 };
 
 const DONUT_COLORS = ["#F9A825", "#2F80ED", "#7C3AED", "#16C784", "#EC4899"];
 
-export function CategoryChart({ monthSummary, monthlyBudget }: Props) {
-  // Collapse top 2 + Others to mirror the crisp 3-row donut layout
+export function CategoryChart({
+  monthSummary,
+  monthlyBudget,
+  onSpeakSummary,
+  isSpeaking,
+  spokenText,
+  audioUrl
+}: Props) {
   const categories = monthSummary?.byCategory ?? [];
   const topTwo = categories.slice(0, 2).map((c) => ({
     name: c.category,
@@ -21,9 +38,7 @@ export function CategoryChart({ monthSummary, monthlyBudget }: Props) {
   const restTotal = categories
     .slice(2)
     .reduce((sum, c) => sum + Number(c.total), 0);
-  const restPct = categories
-    .slice(2)
-    .reduce((sum, c) => sum + c.percentage, 0);
+  const restPct = categories.slice(2).reduce((sum, c) => sum + c.percentage, 0);
 
   const slices =
     restTotal > 0
@@ -134,10 +149,42 @@ export function CategoryChart({ monthSummary, monthlyBudget }: Props) {
 
       {/* Smart Insight */}
       <div className="bv-card-shadow flex flex-col rounded-3xl border border-[#E6E4F5] bg-white p-4">
-        <div className="mb-3 flex items-center gap-2">
-          <Lightbulb className="h-4 w-4 text-[#F59E0B]" />
-          <h3 className="text-sm font-bold text-[#151238]">Smart Insight</h3>
+        <div className="mb-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Lightbulb className="h-4 w-4 text-[#F59E0B]" />
+            <h3 className="text-sm font-bold text-[#151238]">Smart Insight</h3>
+          </div>
+
+          <button
+            type="button"
+            onClick={onSpeakSummary}
+            disabled={isSpeaking}
+            className="inline-flex items-center gap-1 rounded-full bg-[#ECEAFA] px-3 py-1 text-[11px] font-semibold text-[#4B3BE0] transition hover:bg-[#DFDAF8] disabled:opacity-50"
+          >
+            {isSpeaking ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <Volume2 className="h-3 w-3" />
+            )}
+            {isSpeaking ? "Speaking…" : "Listen"}
+          </button>
         </div>
+
+        {audioUrl && (
+          <audio
+            key={audioUrl}
+            src={audioUrl}
+            controls
+            autoPlay
+            className="mt-2 h-8 w-full"
+          />
+        )}
+
+        {spokenText && (
+          <p className="mt-2.5 rounded-xl bg-[#FAF9FF] px-3 py-2 text-[11px] italic text-[#4C486E]">
+            “{spokenText}”
+          </p>
+        )}
 
         <div className="flex flex-1 items-center gap-3 rounded-2xl bg-[#EFEDFD] p-3.5">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-[#7C3AED] shadow-xs">

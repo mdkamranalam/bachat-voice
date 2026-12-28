@@ -14,3 +14,5 @@ voiceRouter.post(
   upload.single("audio"),
   voiceController.transcribe,
 );
+
+voiceRouter.post("/speak-summary", voiceController.speakSummary);

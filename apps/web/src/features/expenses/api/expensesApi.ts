@@ -32,6 +32,16 @@ export const expensesApi = {
     );
   },
 
+  speakSummary(
+    period: AnalyticsPeriod,
+    language: "hi" | "hinglish" | "en",
+  ): Promise<{ text: string; audioBase64: string; mimeType: string }> {
+    return apiRequest("/api/voice/speak-summary", {
+      method: "POST",
+      body: JSON.stringify({ period, language }),
+    });
+  },
+
   confirm(
     transactions: ExtractedTransaction[],
     sourceText?: string,

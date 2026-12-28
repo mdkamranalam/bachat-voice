@@ -30,7 +30,7 @@ export async function sarvamChat(options: {
       model: "sarvam-105b",
       messages: options.messages,
       temperature: options.temperature ?? 0.1,
-      max_tokens: options.maxTokens ?? 2048,
+      max_tokens: options.maxTokens ?? 4096,
       reasoning_effort: options.reasoningEffort ?? null,
       stream: false,
     }),

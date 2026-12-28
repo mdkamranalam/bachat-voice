@@ -43,6 +43,11 @@ export function DashboardPage() {
   const [language, setLanguage] = useState<LangKey>("hi");
   const [isTranscribing, setIsTranscribing] = useState(false);
 
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [spokenText, setSpokenText] = useState<string | null>(null);
+
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+
   const [monthlyBudget, setMonthlyBudget] = useState<number>(() => {
     const saved = Number(localStorage.getItem(BUDGET_STORAGE_KEY));
     return Number.isFinite(saved) && saved > 0 ? saved : 15000;
@@ -122,6 +127,33 @@ export function DashboardPage() {
       );
     }
   }, []);
+
+  async function handleSpeakSummary() {
+    setIsSpeaking(true);
+    setError(null);
+    try {
+      const res = await expensesApi.speakSummary("month", language);
+      setSpokenText(res.text);
+
+      const binary = atob(res.audioBase64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const blob = new Blob([bytes], { type: res.mimeType || "audio/wav" });
+
+      setAudioUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return URL.createObjectURL(blob);
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not load voice summary.",
+      );
+    } finally {
+      setIsSpeaking(false);
+    }
+  }
 
   useEffect(() => {
     void loadData(selectedCategory, search);
@@ -434,6 +466,10 @@ export function DashboardPage() {
                     <CategoryChart
                       monthSummary={monthSummary}
                       monthlyBudget={monthlyBudget}
+                      onSpeakSummary={() => void handleSpeakSummary()}
+                      isSpeaking={isSpeaking}
+                      spokenText={spokenText}
+                      audioUrl={audioUrl}
                     />
                   </div>
                 </div>
