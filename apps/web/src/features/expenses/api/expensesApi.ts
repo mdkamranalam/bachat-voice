@@ -17,6 +17,21 @@ export const expensesApi = {
     });
   },
 
+  transcribe(
+    audioBlob: Blob,
+    filename: string,
+    language: "hi" | "hinglish" | "en",
+  ): Promise<{ transcript: string; languageCode?: string }> {
+    const form = new FormData();
+    form.append("audio", audioBlob, filename);
+    form.append("language", language);
+
+    return apiRequest<{ transcript: string; languageCode?: string }>(
+      "/api/voice/transcribe",
+      { method: "POST", body: form },
+    );
+  },
+
   confirm(
     transactions: ExtractedTransaction[],
     sourceText?: string,

@@ -1,4 +1,4 @@
-import { Mic, Send, Loader2 } from "lucide-react";
+import { Mic, Send, Loader2, Square } from "lucide-react";
 import { type FormEvent } from "react";
 
 type Props = {
@@ -8,6 +8,10 @@ type Props = {
   onSubmit: (text: string) => void;
   onMicClick: () => void;
   isExtracting: boolean;
+  isRecording: boolean;
+  isTranscribing: boolean;
+  recordingSeconds: number;
+  maxSeconds: number;
 };
 
 const PLACEHOLDERS: Record<Props["language"], string> = {
@@ -26,6 +30,10 @@ export function ExpenseInputBar({
   onSubmit,
   onMicClick,
   isExtracting,
+  isRecording,
+  isTranscribing,
+  recordingSeconds,
+  maxSeconds,
 }: Props) {
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -38,7 +46,10 @@ export function ExpenseInputBar({
     <section className="flex h-full flex-col justify-center rounded-3xl border border-[#E6E4F5] bg-[#F2F1FC] p-5 text-center sm:p-6">
       {/* Waveform + Centered Glowing Mic */}
       <div className="mb-3 flex items-center justify-center gap-2.5 sm:gap-4">
-        <div className="hidden items-center gap-1.5 min-[380px]:flex" aria-hidden="true">
+        <div
+          className="hidden items-center gap-1.5 min-[380px]:flex"
+          aria-hidden="true"
+        >
           {LEFT_BARS.map((h, i) => (
             <span
               key={`l-${i}`}
@@ -51,15 +62,39 @@ export function ExpenseInputBar({
         <button
           type="button"
           onClick={onMicClick}
-          title="Voice recording (Saaras v4 — coming in Phase 7)"
-          className="relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-white p-1.5 shadow-[0_8px_24px_-6px_rgba(79,70,229,0.45)] ring-1 ring-[#E2DFFC] transition hover:scale-105 active:scale-95"
+          disabled={isTranscribing || isExtracting}
+          title={isRecording ? "Stop recording" : "Tap to speak your expense"}
+          className={`relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-white p-1.5 shadow-[0_8px_24px_-6px_rgba(79,70,229,0.45)] ring-1 transition hover:scale-105 active:scale-95 disabled:opacity-60 ${
+            isRecording ? "animate-pulse ring-rose-300" : "ring-[#E2DFFC]"
+          }`}
         >
-          <span className="bv-mic-gradient flex h-full w-full items-center justify-center rounded-full text-white">
-            <Mic className="h-8 w-8" strokeWidth={2.2} />
+          <span
+            className={`flex h-full w-full items-center justify-center rounded-full text-white ${
+              isRecording ? "bg-rose-500" : "bv-mic-gradient"
+            }`}
+          >
+            {isTranscribing ? (
+              <Loader2 className="h-8 w-8 animate-spin" />
+            ) : isRecording ? (
+              <Square className="h-6 w-6 fill-current" />
+            ) : (
+              <Mic className="h-8 w-8" strokeWidth={2.2} />
+            )}
           </span>
         </button>
 
-        <div className="hidden items-center gap-1.5 min-[380px]:flex" aria-hidden="true">
+        <h2 className="text-base font-bold text-[#151238]">
+          {isTranscribing
+            ? "Transcribing your voice…"
+            : isRecording
+              ? `Listening… 0:${String(recordingSeconds).padStart(2, "0")} / 0:${maxSeconds}`
+              : "Tap to Speak Your Expense"}
+        </h2>
+
+        <div
+          className="hidden items-center gap-1.5 min-[380px]:flex"
+          aria-hidden="true"
+        >
           {RIGHT_BARS.map((h, i) => (
             <span
               key={`r-${i}`}

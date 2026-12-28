@@ -23,6 +23,7 @@ import type {
   ExpenseRecord,
   ExtractedTransaction,
 } from "../features/expenses/types/expense";
+import { useVoiceRecorder } from "../hooks/useVoiceRecorder";
 
 type TabKey = "home" | "transactions" | "goals" | "settings";
 type LangKey = "hi" | "hinglish" | "en";
@@ -40,6 +41,7 @@ function getMonthLabel(): string {
 export function DashboardPage() {
   const [activeTab, setActiveTab] = useState<TabKey>("home");
   const [language, setLanguage] = useState<LangKey>("hi");
+  const [isTranscribing, setIsTranscribing] = useState(false);
 
   const [monthlyBudget, setMonthlyBudget] = useState<number>(() => {
     const saved = Number(localStorage.getItem(BUDGET_STORAGE_KEY));
@@ -69,26 +71,57 @@ export function DashboardPage() {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  const loadData = useCallback(
-    async (cat: ExpenseCategory | "", q: string) => {
+  const handleVoiceRecorded = useCallback(
+    async (blob: Blob, filename: string) => {
+      setIsTranscribing(true);
+      setError(null);
       try {
-        const [listRes, monthRes] = await Promise.all([
-          expensesApi.list({ category: cat, search: q }),
-          expensesApi.summary("month"),
-        ]);
-        setExpenses(listRes.expenses);
-        setMonthSummary(monthRes);
-        setError(null);
+        const { transcript } = await expensesApi.transcribe(
+          blob,
+          filename,
+          language,
+        );
+        setInputText(transcript);
+        await handleExtract(transcript);
       } catch (err) {
         setError(
-          err instanceof Error
-            ? err.message
-            : "Could not load data from the API.",
+          err instanceof Error ? err.message : "Could not transcribe audio.",
         );
+      } finally {
+        setIsTranscribing(false);
       }
     },
-    [],
+    [language],
   );
+
+  const {
+    isRecording,
+    seconds,
+    maxSeconds,
+    recError,
+    startRecording,
+    stopRecording,
+  } = useVoiceRecorder((blob, filename) => {
+    void handleVoiceRecorded(blob, filename);
+  });
+
+  const loadData = useCallback(async (cat: ExpenseCategory | "", q: string) => {
+    try {
+      const [listRes, monthRes] = await Promise.all([
+        expensesApi.list({ category: cat, search: q }),
+        expensesApi.summary("month"),
+      ]);
+      setExpenses(listRes.expenses);
+      setMonthSummary(monthRes);
+      setError(null);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not load data from the API.",
+      );
+    }
+  }, []);
 
   useEffect(() => {
     void loadData(selectedCategory, search);
@@ -337,11 +370,14 @@ export function DashboardPage() {
                       language={language}
                       onChange={setInputText}
                       onSubmit={(t) => void handleExtract(t)}
-                      onMicClick={() =>
-                        showToast(
-                          "Live mic recording (Saaras v4) is next in Phase 7 — type your expense below for now!",
-                        )
-                      }
+                      onMicClick={() => {
+                        if (isRecording) stopRecording();
+                        else void startRecording();
+                      }}
+                      isRecording={isRecording}
+                      isTranscribing={isTranscribing}
+                      recordingSeconds={seconds}
+                      maxSeconds={maxSeconds}
                       isExtracting={isExtracting}
                     />
                   </div>
