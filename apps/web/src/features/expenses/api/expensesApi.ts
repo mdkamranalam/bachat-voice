@@ -2,6 +2,7 @@ import { apiRequest } from "../../../lib/api";
 import type {
   AnalyticsPeriod,
   AnalyticsSummary,
+  AppLanguage,
   DailySeriesResponse,
   ExpenseCategory,
   ExpenseRecord,
@@ -41,7 +42,7 @@ export const expensesApi = {
   transcribe(
     audioBlob: Blob,
     filename: string,
-    language: "hi" | "hinglish" | "en",
+    language: AppLanguage,
   ): Promise<{ transcript: string; languageCode?: string }> {
     const form = new FormData();
     form.append("audio", audioBlob, filename);
@@ -55,7 +56,7 @@ export const expensesApi = {
 
   speakSummary(
     period: AnalyticsPeriod,
-    language: "hi" | "hinglish" | "en",
+    language: AppLanguage,
   ): Promise<{ text: string; audioBase64: string; mimeType: string }> {
     return apiRequest("/api/voice/speak-summary", {
       method: "POST",
@@ -154,7 +155,7 @@ export const expensesApi = {
 
   askAssistant(
     question: string,
-    language: "hi" | "hinglish" | "en",
+    language: AppLanguage,
     speak = false,
   ): Promise<{ answer: string; audioBase64?: string; mimeType?: string }> {
     return apiRequest("/api/assistant/ask", {

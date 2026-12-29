@@ -67,9 +67,6 @@ export function GoalsPanel({
           <h2 className="text-sm font-bold text-[#151238]">
             Monthly Budget Limit
           </h2>
-          <p className="mt-1 text-xs text-[#6B688A]">
-            Synced to Neon PostgreSQL for {monthLabel}.
-          </p>
           <div className="mt-4 flex gap-2">
             <input
               type="number"

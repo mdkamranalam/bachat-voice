@@ -1,9 +1,10 @@
 import { Mic, Send, Loader2, Square } from "lucide-react";
 import { type FormEvent } from "react";
+import { AppLanguage } from "../types/expense";
 
 type Props = {
   value: string;
-  language: "hi" | "en" | "hinglish";
+  language: AppLanguage;
   onChange: (val: string) => void;
   onSubmit: (text: string) => void;
   onMicClick: () => void;
@@ -14,7 +15,7 @@ type Props = {
   maxSeconds: number;
 };
 
-const PLACEHOLDERS: Record<Props["language"], string> = {
+const PLACEHOLDERS: Partial<Record<AppLanguage, string>> = {
   hi: '"आज मैंने 250 रुपये लंच पे खर्च किए"',
   hinglish: '"Aaj 250 lunch aur 120 auto pe kharch kiye"',
   en: '"I spent 250 on lunch today"',
@@ -109,7 +110,7 @@ export function ExpenseInputBar({
         Tap to Speak Your Expense
       </h2>
       <p className="mt-0.5 text-xs italic text-[#6B688A]">
-        {PLACEHOLDERS[language]}
+        {PLACEHOLDERS[language] ?? PLACEHOLDERS.en}
       </p>
 
       {/* Clean inline text input for typing right away */}

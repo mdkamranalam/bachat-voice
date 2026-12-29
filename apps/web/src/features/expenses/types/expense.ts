@@ -41,7 +41,7 @@ export type ExtractionResult = {
 
 export type ExpenseRecord = {
   id: string;
-  amount: string; // Exact decimal string from API (e.g., "250.00")
+  amount: string;
   currency: string;
   category: ExpenseCategory;
   description: string;
@@ -86,3 +86,20 @@ export type DailySeriesResponse = {
   currency: string;
   series: DailyPoint[];
 };
+
+export const LANGUAGE_OPTIONS = [
+  { code: "hi", label: "हिंदी" },
+  { code: "hinglish", label: "Hinglish" },
+  { code: "en", label: "English" },
+  { code: "bn", label: "বাংলা" },
+  { code: "ta", label: "தமிழ்" },
+  { code: "te", label: "తెలుగు" },
+  { code: "mr", label: "मराठी" },
+  { code: "gu", label: "ગુજરાતી" },
+  { code: "kn", label: "ಕನ್ನಡ" },
+  { code: "ml", label: "മലയാളം" },
+  { code: "pa", label: "ਪੰਜਾਬੀ" },
+  { code: "od", label: "ଓଡ଼ିଆ" },
+] as const;
+
+export type AppLanguage = (typeof LANGUAGE_OPTIONS)[number]["code"];

@@ -2,13 +2,22 @@ import { Router } from "express";
 import { z } from "zod";
 import { HttpError } from "../../lib/http-error.js";
 import { prisma } from "../../lib/prisma.js";
-import { sarvamChat, sarvamTextToSpeech } from "../../lib/sarvam.js";
+import {
+  sarvamChat,
+  sarvamTextToSpeech,
+  sarvamTranslate,
+} from "../../lib/sarvam.js";
 import { analyticsService } from "../analytics/analytics.service.js";
 import { budgetService } from "../budgets/budget.service.js";
+import {
+  APP_LANGUAGES,
+  LANGUAGE_TO_BCP47,
+  needsTranslation,
+} from "../../config/languages.js";
 
 const askSchema = z.object({
   question: z.string().trim().min(2).max(500),
-  language: z.enum(["hi", "hinglish", "en"]).default("hinglish"),
+  language: z.enum(APP_LANGUAGES).default("hinglish"),
   speak: z.boolean().default(false),
 });
 
@@ -41,13 +50,13 @@ assistantRouter.post("/ask", async (req, res, next) => {
     };
 
     const replyLang =
-      language === "en"
+      needsTranslation(language) || language === "en"
         ? "English"
         : language === "hi"
           ? "simple Hinglish or Hindi"
           : "friendly Hinglish";
 
-    const answer = await sarvamChat({
+    const rawAnswer = await sarvamChat({
       messages: [
         {
           role: "system",
@@ -64,10 +73,20 @@ ${JSON.stringify(context)}`,
       temperature: 0.2,
     });
 
+    const targetCode = LANGUAGE_TO_BCP47[language];
+    const answer = needsTranslation(language)
+      ? await sarvamTranslate({
+          input: rawAnswer,
+          sourceLanguageCode: "en-IN",
+          targetLanguageCode: targetCode,
+          mode: "code-mixed",
+        })
+      : rawAnswer;
+
     const audioBase64 = speak
       ? await sarvamTextToSpeech({
           text: answer,
-          languageCode: language === "en" ? "en-IN" : "hi-IN",
+          languageCode: targetCode,
           speaker: "kavya_hi_conversational",
         })
       : undefined;

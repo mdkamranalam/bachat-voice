@@ -2,7 +2,17 @@ import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import { HttpError } from "../../lib/http-error.js";
 import { analyticsService } from "../analytics/analytics.service.js";
-import { sarvamTextToSpeech, sarvamTranscribeAudio } from "../../lib/sarvam.js";
+import {
+  APP_LANGUAGES,
+  LANGUAGE_TO_BCP47,
+  needsTranslation,
+  type AppLanguage,
+} from "../../config/languages.js";
+import {
+  sarvamTextToSpeech,
+  sarvamTranscribeAudio,
+  sarvamTranslate,
+} from "../../lib/sarvam.js";
 
 const LANGUAGE_MAP: Record<string, string | undefined> = {
   hi: "hi-IN",
@@ -12,39 +22,46 @@ const LANGUAGE_MAP: Record<string, string | undefined> = {
 
 const speakSummarySchema = z.object({
   period: z.enum(["today", "week", "month"]).default("month"),
-  language: z.enum(["hi", "hinglish", "en"]).default("hinglish"),
+  language: z.enum(APP_LANGUAGES).default("hinglish"),
 });
 
 function buildSummaryText(
   summary: Awaited<ReturnType<typeof analyticsService.getSummary>>,
-  language: "hi" | "hinglish" | "en",
+  language: AppLanguage,
 ): string {
   const total = Math.round(Number(summary.totalSpent));
+  const isHindi = language === "hi" || language === "hinglish";
   const periodLabel =
     summary.period === "today"
-      ? { en: "today", hi: "aaj", hinglish: "aaj" }
+      ? isHindi
+        ? "aaj"
+        : "today"
       : summary.period === "week"
-        ? { en: "this week", hi: "is hafte", hinglish: "is hafte" }
-        : { en: "this month", hi: "is mahine", hinglish: "is mahine" };
+        ? isHindi
+          ? "is hafte"
+          : "this week"
+        : isHindi
+          ? "is mahine"
+          : "this month";
 
   if (summary.transactionCount === 0) {
-    return language === "en"
-      ? `You have no recorded expenses ${periodLabel.en}.`
-      : `${periodLabel[language]} aapne abhi tak koi kharch record nahi kiya hai.`;
+    return isHindi
+      ? `${periodLabel} aapne abhi tak koi kharch record nahi kiya hai.`
+      : `You have no recorded expenses ${periodLabel}.`;
   }
 
   const top = summary.topCategory;
   const topAmt = top ? Math.round(Number(top.total)) : 0;
 
-  if (language === "en") {
+  if (isHindi) {
     return top
-      ? `Your total spending ${periodLabel.en} is ${total} rupees across ${summary.transactionCount} transactions. ${top.category} is your highest category at ${topAmt} rupees.`
-      : `Your total spending ${periodLabel.en} is ${total} rupees.`;
+      ? `${periodLabel} aapka total kharch ${total} rupaye hai. Sabse zyada kharch ${top.category} par hua hai, ${topAmt} rupaye.`
+      : `${periodLabel} aapka total kharch ${total} rupaye hai.`;
   }
 
   return top
-    ? `${periodLabel[language]} aapka total kharch ${total} rupaye hai. Sabse zyada kharch ${top.category} par hua hai, ${topAmt} rupaye.`
-    : `${periodLabel[language]} aapka total kharch ${total} rupaye hai.`;
+    ? `Your total spending ${periodLabel} is ${total} rupees across ${summary.transactionCount} transactions. ${top.category} is your highest category at ${topAmt} rupees.`
+    : `Your total spending ${periodLabel} is ${total} rupees.`;
 }
 
 export const voiceController = {
@@ -80,11 +97,21 @@ export const voiceController = {
 
       const { period, language } = parsed.data;
       const summary = await analyticsService.getSummary(period);
-      const text = buildSummaryText(summary, language);
+      const baseText = buildSummaryText(summary, language);
+      const targetCode = LANGUAGE_TO_BCP47[language];
+
+      const text = needsTranslation(language)
+        ? await sarvamTranslate({
+            input: baseText,
+            sourceLanguageCode: "en-IN",
+            targetLanguageCode: targetCode,
+            mode: "code-mixed",
+          })
+        : baseText;
 
       const audioBase64 = await sarvamTextToSpeech({
         text,
-        languageCode: language === "en" ? "en-IN" : "hi-IN",
+        languageCode: targetCode,
         speaker: "kavya_hi_conversational",
       });
 

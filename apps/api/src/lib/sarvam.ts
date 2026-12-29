@@ -152,3 +152,40 @@ export async function sarvamTranscribeAudio(options: {
 
   return { transcript: data.transcript, languageCode: data.language_code };
 }
+
+export async function sarvamTranslate(options: {
+  input: string;
+  targetLanguageCode: string;
+  sourceLanguageCode?: string;
+  mode?: "formal" | "classic-colloquial" | "modern-colloquial" | "code-mixed";
+}): Promise<string> {
+  const response = await fetch(`${SARVAM_BASE_URL}/translate`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "api-subscription-key": env.SARVAM_API_KEY,
+    },
+    body: JSON.stringify({
+      input: options.input.slice(0, 1000),
+      source_language_code: options.sourceLanguageCode ?? "auto",
+      target_language_code: options.targetLanguageCode,
+      model: "mayura:v1",
+      mode: options.mode ?? "code-mixed",
+    }),
+    signal: AbortSignal.timeout(15_000),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => "Unknown error");
+    throw new Error(
+      `Sarvam Translate error (${response.status}): ${errorText}`,
+    );
+  }
+
+  const data = (await response.json()) as { translated_text?: string };
+  if (!data.translated_text) {
+    throw new Error("Sarvam Translate returned empty text");
+  }
+
+  return data.translated_text;
+}

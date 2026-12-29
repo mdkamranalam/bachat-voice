@@ -17,18 +17,19 @@ import { ConfirmationList } from "../features/expenses/components/ConfirmationLi
 import { ExpenseInputBar } from "../features/expenses/components/ExpenseInputBar";
 import { ExpenseTable } from "../features/expenses/components/ExpenseTable";
 import { formatINR } from "../lib/api";
-import type {
-  AnalyticsSummary,
-  ExpenseCategory,
-  ExpenseRecord,
-  ExtractedTransaction,
+import {
+  LANGUAGE_OPTIONS,
+  type AnalyticsSummary,
+  type AppLanguage,
+  type ExpenseCategory,
+  type ExpenseRecord,
+  type ExtractedTransaction,
 } from "../features/expenses/types/expense";
 import { useVoiceRecorder } from "../hooks/useVoiceRecorder";
 import { GoalsPanel } from "../features/goals/GoalsPanel";
 import type { GoalItem } from "../features/expenses/api/expensesApi";
 
 type TabKey = "home" | "transactions" | "goals" | "settings";
-type LangKey = "hi" | "hinglish" | "en";
 
 const BUDGET_STORAGE_KEY = "bachat_voice_monthly_budget";
 
@@ -42,7 +43,7 @@ function getMonthLabel(): string {
 
 export function DashboardPage() {
   const [activeTab, setActiveTab] = useState<TabKey>("home");
-  const [language, setLanguage] = useState<LangKey>("hi");
+  const [language, setLanguage] = useState<AppLanguage>("hi");
   const [isTranscribing, setIsTranscribing] = useState(false);
 
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -391,12 +392,14 @@ export function DashboardPage() {
               <select
                 aria-label="Language"
                 value={language}
-                onChange={(e) => setLanguage(e.target.value as LangKey)}
+                onChange={(e) => setLanguage(e.target.value as AppLanguage)}
                 className="rounded-full bg-[#ECEAFA] px-3 py-1.5 text-xs font-semibold text-[#2E2770] focus:outline-none focus:ring-2 focus:ring-[#4B3BE0]/30"
               >
-                <option value="hi">हिंदी</option>
-                <option value="hinglish">Hinglish</option>
-                <option value="en">English</option>
+                {LANGUAGE_OPTIONS.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {l.label}
+                  </option>
+                ))}
               </select>
 
               <button
@@ -580,12 +583,14 @@ export function DashboardPage() {
                   </span>
                   <select
                     value={language}
-                    onChange={(e) => setLanguage(e.target.value as LangKey)}
+                    onChange={(e) => setLanguage(e.target.value as AppLanguage)}
                     className="rounded-lg bg-[#ECEAFA] px-3 py-1.5 text-xs font-semibold text-[#2E2770]"
                   >
-                    <option value="hi">हिंदी</option>
-                    <option value="hinglish">Hinglish</option>
-                    <option value="en">English</option>
+                    {LANGUAGE_OPTIONS.map((l) => (
+                      <option key={l.code} value={l.code}>
+                        {l.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="flex items-center justify-between border-b border-[#F0EEF9] pb-3">
