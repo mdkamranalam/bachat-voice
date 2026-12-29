@@ -12,10 +12,10 @@ function getStatus(pct: number): BudgetStatus {
 }
 
 export const budgetService = {
-  async getForMonth(month = getTodayIST().slice(0, 7)) {
+  async getForMonth(workspaceId: string, month = getTodayIST().slice(0, 7)) {
     const [budgets, summary] = await Promise.all([
-      prisma.budget.findMany({ where: { month } }),
-      analyticsService.getSummary("month"),
+      prisma.budget.findMany({ where: { workspaceId, month } }),
+      analyticsService.getSummary(workspaceId, "month"),
     ]);
 
     const spentByCategory = new Map(
@@ -48,16 +48,20 @@ export const budgetService = {
     };
   },
 
-  async upsert(input: {
-    month: string;
-    category: ExpenseCategory | null;
-    limitAmt: number;
-  }) {
+  async upsert(
+    workspaceId: string,
+    input: {
+      month: string;
+      category: ExpenseCategory | null;
+      limitAmt: number;
+    },
+  ) {
     const existing = await prisma.budget.findFirst({
-      where: { month: input.month, category: input.category },
+      where: { workspaceId, month: input.month, category: input.category },
     });
 
     const data = {
+      workspaceId,
       month: input.month,
       category: input.category,
       limitAmt: new Prisma.Decimal(input.limitAmt.toFixed(2)),

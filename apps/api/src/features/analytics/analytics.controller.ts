@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import { HttpError } from "../../lib/http-error.js";
+import { getWorkspaceId } from "../../lib/workspace.js";
 import { analyticsService } from "./analytics.service.js";
 
 const summaryQuerySchema = z.object({
@@ -18,7 +19,10 @@ export const analyticsController = {
       if (!parsed.success) {
         throw new HttpError(400, "Invalid period", parsed.error.flatten());
       }
-      const data = await analyticsService.getSummary(parsed.data.period);
+      const data = await analyticsService.getSummary(
+        getWorkspaceId(req),
+        parsed.data.period,
+      );
       res.status(200).json(data);
     } catch (err) {
       next(err);
@@ -35,7 +39,10 @@ export const analyticsController = {
           parsed.error.flatten(),
         );
       }
-      const data = await analyticsService.getDaily(parsed.data.days);
+      const data = await analyticsService.getDaily(
+        getWorkspaceId(req),
+        parsed.data.days,
+      );
       res.status(200).json(data);
     } catch (err) {
       next(err);

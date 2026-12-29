@@ -3,6 +3,7 @@ import { Prisma, type SavingsGoal } from "@prisma/client";
 import { z } from "zod";
 import { HttpError } from "../../lib/http-error.js";
 import { prisma } from "../../lib/prisma.js";
+import { getWorkspaceId } from "../../lib/workspace.js";
 
 const createGoalSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -46,9 +47,10 @@ function serializeGoal(g: SavingsGoal) {
 
 export const goalRouter = Router();
 
-goalRouter.get("/", async (_req, res, next) => {
+goalRouter.get("/", async (req, res, next) => {
   try {
     const rows = await prisma.savingsGoal.findMany({
+      where: { workspaceId: getWorkspaceId(req) },
       orderBy: { createdAt: "desc" },
     });
     res.json({ goals: rows.map(serializeGoal) });
@@ -66,6 +68,7 @@ goalRouter.post("/", async (req, res, next) => {
     const { name, targetAmt, currentAmt, targetDate } = parsed.data;
     const row = await prisma.savingsGoal.create({
       data: {
+        workspaceId: getWorkspaceId(req),
         name,
         targetAmt: new Prisma.Decimal(targetAmt.toFixed(2)),
         currentAmt: new Prisma.Decimal(currentAmt.toFixed(2)),
@@ -85,7 +88,9 @@ goalRouter.patch("/:id", async (req, res, next) => {
       throw new HttpError(400, "Invalid goal update", parsed.error.flatten());
     }
     const id = String(req.params.id);
-    const existing = await prisma.savingsGoal.findUnique({ where: { id } });
+    const existing = await prisma.savingsGoal.findFirst({
+      where: { id, workspaceId: getWorkspaceId(req) },
+    });
     if (!existing) throw new HttpError(404, "Goal not found");
 
     const { addAmount, currentAmt, targetAmt, name, targetDate } = parsed.data;
@@ -121,16 +126,15 @@ goalRouter.patch("/:id", async (req, res, next) => {
 
 goalRouter.delete("/:id", async (req, res, next) => {
   try {
-    await prisma.savingsGoal.delete({ where: { id: String(req.params.id) } });
-    res.status(204).send();
-  } catch (err) {
-    if (
-      err instanceof Prisma.PrismaClientKnownRequestError &&
-      err.code === "P2025"
-    ) {
+    const deleted = await prisma.savingsGoal.deleteMany({
+      where: { id: String(req.params.id), workspaceId: getWorkspaceId(req) },
+    });
+    if (deleted.count === 0) {
       next(new HttpError(404, "Goal not found"));
       return;
     }
+    res.status(204).send();
+  } catch (err) {
     next(err);
   }
 });

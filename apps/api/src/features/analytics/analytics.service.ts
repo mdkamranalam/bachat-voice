@@ -22,9 +22,10 @@ function getPeriodRange(period: AnalyticsPeriod): { from: string; to: string } {
 }
 
 export const analyticsService = {
-  async getSummary(period: AnalyticsPeriod) {
+  async getSummary(workspaceId: string, period: AnalyticsPeriod) {
     const { from, to } = getPeriodRange(period);
     const where = {
+      workspaceId,
       transactionDate: {
         gte: toDateOnly(from),
         lte: toDateOnly(to),
@@ -74,13 +75,14 @@ export const analyticsService = {
     };
   },
 
-  async getDaily(days: number) {
+  async getDaily(workspaceId: string, days: number) {
     const today = getTodayIST();
     const from = addDays(today, -(days - 1));
 
     const grouped = await prisma.expense.groupBy({
       by: ["transactionDate"],
       where: {
+        workspaceId,
         transactionDate: {
           gte: toDateOnly(from),
           lte: toDateOnly(today),

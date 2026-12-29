@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { HttpError } from "../../lib/http-error.js";
 import { prisma } from "../../lib/prisma.js";
+import { getWorkspaceId } from "../../lib/workspace.js";
 import {
   sarvamChat,
   sarvamTextToSpeech,
@@ -31,11 +32,12 @@ assistantRouter.post("/ask", async (req, res, next) => {
     }
 
     const { question, language, speak } = parsed.data;
+    const workspaceId = getWorkspaceId(req);
     const [week, month, budgets, goals] = await Promise.all([
-      analyticsService.getSummary("week"),
-      analyticsService.getSummary("month"),
-      budgetService.getForMonth(),
-      prisma.savingsGoal.findMany(),
+      analyticsService.getSummary(workspaceId, "week"),
+      analyticsService.getSummary(workspaceId, "month"),
+      budgetService.getForMonth(workspaceId),
+      prisma.savingsGoal.findMany({ where: { workspaceId } }),
     ]);
 
     const context = {

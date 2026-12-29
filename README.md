@@ -8,7 +8,7 @@ Users can describe their expenses in everyday language, including Hindi, Hinglis
 
 The goal is to make personal expense management simpler, more intuitive and accessible to users who prefer speaking over manually entering financial information.
 
-> **Project status:** Early development. This repository documents the planned MVP and architecture. Features will be marked as implemented only after they have been developed and tested.
+> **Project status:** MVP implemented and deployed (Vercel + Render + Neon PostgreSQL) with all five Sarvam AI integrations (`sarvam-105b`, `saaras:v4`, `bulbul:v4-flash`, `mayura:v1`, and `Document AI`) verified live.
 
 ---
 
@@ -104,7 +104,7 @@ Examples:
 
 Sarvam 105B will be used to interpret the input and extract structured transaction information.
 
-**Status:** Planned.
+**Status:** Implemented.
 
 ### 2. AI-Powered Expense Extraction
 
@@ -119,7 +119,7 @@ The application will identify relevant transaction attributes:
 
 For inputs containing multiple expenses, the application will extract each transaction separately.
 
-**Status:** Planned.
+**Status:** Implemented.
 
 ### 3. Transaction Confirmation
 
@@ -127,7 +127,7 @@ AI-generated transaction information will not automatically become a financial r
 
 Users will be able to review extracted transactions, correct inaccurate information and confirm transactions before persistence.
 
-**Status:** Planned.
+**Status:** Implemented.
 
 ### 4. Expense Management
 
@@ -140,7 +140,7 @@ Users will be able to:
 - Correct transaction details.
 - Delete transactions.
 
-**Status:** Planned.
+**Status:** Implemented.
 
 ### 5. Spending Analytics
 
@@ -152,7 +152,7 @@ The application will provide useful spending information through:
 - Category-wise expense breakdown.
 - Spending trends.
 
-**Status:** Planned.
+**Status:** Implemented.
 
 ### 6. Voice-Based Expense Recording
 
@@ -160,7 +160,7 @@ Users will be able to speak their expenses instead of typing them.
 
 Saaras v4 will convert supported speech into text, which will then be processed by the expense extraction engine.
 
-**Status:** Planned.
+**Status:** Implemented.
 
 ### 7. Multilingual Conversational Experience
 
@@ -168,7 +168,7 @@ The application will be designed around supported Indian languages and code-mixe
 
 Initial development will prioritize Hindi, Hinglish and English, with additional supported languages introduced based on testing.
 
-**Status:** Planned.
+**Status:** Implemented.
 
 ### 8. AI-Generated Voice Responses
 
@@ -178,7 +178,7 @@ For example:
 
 "Your total spending this week is ₹3,450. Food expenses account for ₹1,200."
 
-**Status:** Planned.
+**Status:** Implemented.
 
 ### 9. Budget and Savings Management
 
@@ -191,7 +191,7 @@ Users will eventually be able to:
 - Receive spending notifications.
 - Understand opportunities to reduce unnecessary expenditure.
 
-**Status:** Planned.
+**Status:** Implemented (monthly budget limit, savings goals with progress tracking, and grounded AI Q&A coach).
 
 ---
 
@@ -428,6 +428,38 @@ The application will explicitly configure the model, language code and compatibl
 Official documentation:
 
 https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/rest-api
+
+### 4. Mayura — Multilingual Translation
+
+**Model ID:** `mayura:v1`
+
+Used for:
+
+- Translating verified spending summaries and AI coach replies into 11 Indian languages (`en-IN`, `hi-IN`, `bn-IN`, `ta-IN`, `te-IN`, `mr-IN`, `gu-IN`, `kn-IN`, `ml-IN`, `pa-IN`, `od-IN`).
+- Using `mode: "code-mixed"` for natural conversational output (e.g., Tanglish, Banglish, Hinglish) before passing to Bulbul v4 Flash.
+
+**API endpoint:**
+
+```http
+POST https://api.sarvam.ai/translate
+```
+
+### 5. Document AI — Receipt & Bill Scanning
+
+**Model:** Sarvam Vision
+
+Used for:
+
+- Parsing uploaded photos and PDFs of grocery receipts, restaurant bills, and utility bills (`.jpg`, `.png`, `.pdf`).
+- Running the async Document AI job lifecycle (`submit → poll status → fetch results`) and feeding parsed text straight into `sarvam-105b` + Zod + Review & Confirm.
+
+**API endpoints:**
+
+```http
+POST https://api.sarvam.ai/doc-ai/v1/job/parse
+GET  https://api.sarvam.ai/doc-ai/v1/job/{job_id}/status
+GET  https://api.sarvam.ai/doc-ai/v1/job/{job_id}/results
+```
 
 ### API Security
 
@@ -677,16 +709,18 @@ Development will follow an incremental approach.
 
 | Phase | Deliverable | Status |
 |---|---|---|
-| 1 | Repository initialization and environment setup | Planned |
-| 2 | Sarvam 105B API integration | Planned |
-| 3 | Structured expense extraction | Planned |
-| 4 | Zod validation and backend REST API | Planned |
-| 5 | PostgreSQL integration | Planned |
-| 6 | React frontend and expense dashboard | Planned |
-| 7 | Saaras v4 speech recognition | Planned |
-| 8 | Bulbul v4 Flash speech generation | Planned |
-| 9 | Budget management and analytics | Planned |
-| 10 | Testing, deployment and documentation | Planned |
+| 1 | Repository initialization and environment setup | Completed |
+| 2 | Sarvam 105B API integration | Completed |
+| 3 | Structured expense extraction | Completed |
+| 4 | Zod validation and backend REST API | Completed |
+| 5 | PostgreSQL integration (Neon + Prisma) | Completed |
+| 6 | React frontend and expense dashboard | Completed |
+| 7 | Saaras v4 speech recognition | Completed |
+| 8 | Bulbul v4 Flash speech generation | Completed |
+| 9 | Budget management, savings goals & grounded AI coach | Completed |
+| 10 | Cloud deployment (Vercel + Render) and documentation | Completed |
+| 11 | Mayura (`mayura:v1`) multilingual translation (11 Indian languages) | Completed |
+| 12 | Document AI receipt & bill scanning (JPG, PNG, PDF) | Completed |
 
 The roadmap may be adjusted based on development progress and hackathon priorities.
 

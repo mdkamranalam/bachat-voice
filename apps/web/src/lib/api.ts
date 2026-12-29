@@ -1,4 +1,13 @@
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "";
+const WORKSPACE_STORAGE_KEY = "bachat_voice_workspace_id";
+
+function getWorkspaceId(): string {
+  const existing = localStorage.getItem(WORKSPACE_STORAGE_KEY);
+  if (existing) return existing;
+  const created = crypto.randomUUID();
+  localStorage.setItem(WORKSPACE_STORAGE_KEY, created);
+  return created;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -21,6 +30,7 @@ export async function apiRequest<T>(
       ...(options.body instanceof FormData
         ? {}
         : { "Content-Type": "application/json" }),
+      "x-workspace-id": getWorkspaceId(),
       ...options.headers,
     },
   });

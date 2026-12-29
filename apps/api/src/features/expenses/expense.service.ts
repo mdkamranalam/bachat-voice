@@ -33,11 +33,16 @@ export const expenseService = {
     return extractExpensesFromText(text);
   },
 
-  async confirmMany(transactions: ExtractedTransaction[], sourceText?: string) {
+  async confirmMany(
+    workspaceId: string,
+    transactions: ExtractedTransaction[],
+    sourceText?: string,
+  ) {
     const saved = await prisma.$transaction(
       transactions.map((tx) =>
         prisma.expense.create({
           data: {
+            workspaceId,
             amount: new Prisma.Decimal(tx.amount.toFixed(2)),
             currency: tx.currency,
             category: tx.category,
@@ -53,8 +58,8 @@ export const expenseService = {
     return saved.map(serializeExpense);
   },
 
-  async list(filters: ListExpensesQuery) {
-    const where: Prisma.ExpenseWhereInput = {};
+  async list(workspaceId: string, filters: ListExpensesQuery) {
+    const where: Prisma.ExpenseWhereInput = { workspaceId };
 
     if (filters.category) where.category = filters.category;
 
@@ -80,50 +85,42 @@ export const expenseService = {
     return rows.map(serializeExpense);
   },
 
-  async update(id: string, patch: UpdateExpenseInput) {
-    try {
-      const data: Prisma.ExpenseUpdateInput = {
-        ...(patch.amount !== undefined
-          ? { amount: new Prisma.Decimal(patch.amount.toFixed(2)) }
-          : {}),
-        ...(patch.currency !== undefined ? { currency: patch.currency } : {}),
-        ...(patch.category !== undefined ? { category: patch.category } : {}),
-        ...(patch.description !== undefined
-          ? { description: patch.description }
-          : {}),
-        ...(patch.merchant !== undefined ? { merchant: patch.merchant } : {}),
-        ...(patch.paymentMethod !== undefined
-          ? { paymentMethod: patch.paymentMethod }
-          : {}),
-        ...(patch.transactionDate !== undefined
-          ? { transactionDate: toDateOnly(patch.transactionDate) }
-          : {}),
-      };
-
-      const row = await prisma.expense.update({ where: { id }, data });
-      return serializeExpense(row);
-    } catch (err) {
-      if (
-        err instanceof Prisma.PrismaClientKnownRequestError &&
-        err.code === "P2025"
-      ) {
-        throw new HttpError(404, "Expense not found");
-      }
-      throw err;
+  async update(workspaceId: string, id: string, patch: UpdateExpenseInput) {
+    const existing = await prisma.expense.findFirst({
+      where: { id, workspaceId },
+    });
+    if (!existing) {
+      throw new HttpError(404, "Expense not found");
     }
+
+    const data: Prisma.ExpenseUpdateInput = {
+      ...(patch.amount !== undefined
+        ? { amount: new Prisma.Decimal(patch.amount.toFixed(2)) }
+        : {}),
+      ...(patch.currency !== undefined ? { currency: patch.currency } : {}),
+      ...(patch.category !== undefined ? { category: patch.category } : {}),
+      ...(patch.description !== undefined
+        ? { description: patch.description }
+        : {}),
+      ...(patch.merchant !== undefined ? { merchant: patch.merchant } : {}),
+      ...(patch.paymentMethod !== undefined
+        ? { paymentMethod: patch.paymentMethod }
+        : {}),
+      ...(patch.transactionDate !== undefined
+        ? { transactionDate: toDateOnly(patch.transactionDate) }
+        : {}),
+    };
+
+    const row = await prisma.expense.update({ where: { id }, data });
+    return serializeExpense(row);
   },
 
-  async remove(id: string) {
-    try {
-      await prisma.expense.delete({ where: { id } });
-    } catch (err) {
-      if (
-        err instanceof Prisma.PrismaClientKnownRequestError &&
-        err.code === "P2025"
-      ) {
-        throw new HttpError(404, "Expense not found");
-      }
-      throw err;
+  async remove(workspaceId: string, id: string) {
+    const deleted = await prisma.expense.deleteMany({
+      where: { id, workspaceId },
+    });
+    if (deleted.count === 0) {
+      throw new HttpError(404, "Expense not found");
     }
   },
 };

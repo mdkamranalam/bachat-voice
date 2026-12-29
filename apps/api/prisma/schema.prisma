@@ -30,6 +30,7 @@ enum PaymentMethod {
 
 model Expense {
   id              String          @id @default(uuid())
+  workspaceId     String          @default("default")
   amount          Decimal         @db.Decimal(12, 2)
   currency        String          @default("INR")
   category        ExpenseCategory
@@ -42,27 +43,31 @@ model Expense {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
-  @@index([transactionDate])
-  @@index([category, transactionDate])
+  @@index([workspaceId, transactionDate])
+  @@index([workspaceId, category, transactionDate])
 }
 
 model Budget {
-  id        String           @id @default(uuid())
-  month     String           // Format: "YYYY-MM"
-  category  ExpenseCategory? // null = overall monthly budget
-  limitAmt  Decimal          @db.Decimal(12, 2)
-  createdAt DateTime         @default(now())
-  updatedAt DateTime         @updatedAt
+  id          String           @id @default(uuid())
+  workspaceId String           @default("default")
+  month       String           // Format: "YYYY-MM"
+  category    ExpenseCategory? // null = overall monthly budget
+  limitAmt    Decimal          @db.Decimal(12, 2)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
 
-  @@unique([month, category])
+  @@unique([workspaceId, month, category])
 }
 
 model SavingsGoal {
-  id         String    @id @default(uuid())
-  name       String
-  targetAmt  Decimal   @db.Decimal(12, 2)
-  currentAmt Decimal   @default(0) @db.Decimal(12, 2)
-  targetDate DateTime? @db.Date
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  id          String    @id @default(uuid())
+  workspaceId String    @default("default")
+  name        String
+  targetAmt   Decimal   @db.Decimal(12, 2)
+  currentAmt  Decimal   @default(0) @db.Decimal(12, 2)
+  targetDate  DateTime? @db.Date
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([workspaceId])
 }

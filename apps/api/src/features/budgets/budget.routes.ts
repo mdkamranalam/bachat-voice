@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { HttpError } from "../../lib/http-error.js";
+import { getWorkspaceId } from "../../lib/workspace.js";
 import { expenseCategorySchema } from "../expenses/expense.schema.js";
 import { getTodayIST } from "../expenses/expense.parser.js";
 import { budgetService } from "./budget.service.js";
@@ -23,7 +24,7 @@ budgetRouter.get("/", async (req, res, next) => {
       /^\d{4}-\d{2}$/.test(req.query.month)
         ? req.query.month
         : undefined;
-    res.json(await budgetService.getForMonth(month));
+    res.json(await budgetService.getForMonth(getWorkspaceId(req), month));
   } catch (err) {
     next(err);
   }
@@ -39,7 +40,7 @@ budgetRouter.put("/", async (req, res, next) => {
         parsed.error.flatten(),
       );
     }
-    const budget = await budgetService.upsert(parsed.data);
+    const budget = await budgetService.upsert(getWorkspaceId(req), parsed.data);
     res.status(200).json({ budget });
   } catch (err) {
     next(err);

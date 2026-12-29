@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import { HttpError } from "../../lib/http-error.js";
+import { getWorkspaceId } from "../../lib/workspace.js";
 import { analyticsService } from "../analytics/analytics.service.js";
 import {
   APP_LANGUAGES,
@@ -96,7 +97,10 @@ export const voiceController = {
       }
 
       const { period, language } = parsed.data;
-      const summary = await analyticsService.getSummary(period);
+      const summary = await analyticsService.getSummary(
+        getWorkspaceId(req),
+        period,
+      );
       const baseText = buildSummaryText(summary, language);
       const targetCode = LANGUAGE_TO_BCP47[language];
 

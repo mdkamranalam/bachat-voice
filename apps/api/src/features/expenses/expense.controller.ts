@@ -8,6 +8,7 @@ import {
 } from "./expense.schema.js";
 import { expenseService } from "./expense.service.js";
 import { sarvamParseDocument } from "../../lib/sarvam.js";
+import { getWorkspaceId } from "../../lib/workspace.js";
 
 function parseOrThrow<T>(
   schema: {
@@ -43,7 +44,11 @@ export const expenseController = {
         confirmRequestSchema,
         req.body,
       );
-      const saved = await expenseService.confirmMany(transactions, sourceText);
+      const saved = await expenseService.confirmMany(
+        getWorkspaceId(req),
+        transactions,
+        sourceText,
+      );
       res.status(201).json({ expenses: saved });
     } catch (err) {
       next(err);
@@ -53,7 +58,7 @@ export const expenseController = {
   async list(req: Request, res: Response, next: NextFunction) {
     try {
       const filters = parseOrThrow(listExpensesQuerySchema, req.query);
-      const expenses = await expenseService.list(filters);
+      const expenses = await expenseService.list(getWorkspaceId(req), filters);
       res.status(200).json({ expenses });
     } catch (err) {
       next(err);
@@ -64,7 +69,11 @@ export const expenseController = {
     try {
       const id = String(req.params.id);
       const patch = parseOrThrow(updateExpenseSchema, req.body);
-      const expense = await expenseService.update(id, patch);
+      const expense = await expenseService.update(
+        getWorkspaceId(req),
+        id,
+        patch,
+      );
       res.status(200).json({ expense });
     } catch (err) {
       next(err);
@@ -74,7 +83,7 @@ export const expenseController = {
   async remove(req: Request, res: Response, next: NextFunction) {
     try {
       const id = String(req.params.id);
-      await expenseService.remove(id);
+      await expenseService.remove(getWorkspaceId(req), id);
       res.status(204).send();
     } catch (err) {
       next(err);

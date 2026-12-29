@@ -15,7 +15,12 @@ import { HttpError } from "./lib/http-error.js";
 
 export const app = express();
 
-app.use(cors({ origin: env.CLIENT_URL }));
+app.use(
+  cors({
+    origin: env.CLIENT_URL,
+    allowedHeaders: ["Content-Type", "x-workspace-id"],
+  }),
+);
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", (_req, res) => {
