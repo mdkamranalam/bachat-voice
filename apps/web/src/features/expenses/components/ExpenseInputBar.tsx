@@ -1,6 +1,6 @@
-import { Mic, Send, Loader2, Square } from "lucide-react";
-import { type FormEvent } from "react";
-import { AppLanguage } from "../types/expense";
+import { Camera, Mic, Send, Loader2, Square } from "lucide-react";
+import { type FormEvent, useRef } from "react";
+import type { AppLanguage } from "../types/expense";
 
 type Props = {
   value: string;
@@ -8,9 +8,11 @@ type Props = {
   onChange: (val: string) => void;
   onSubmit: (text: string) => void;
   onMicClick: () => void;
+  onScanReceipt: (file: File) => void;
   isExtracting: boolean;
   isRecording: boolean;
   isTranscribing: boolean;
+  isScanning: boolean;
   recordingSeconds: number;
   maxSeconds: number;
 };
@@ -30,16 +32,20 @@ export function ExpenseInputBar({
   onChange,
   onSubmit,
   onMicClick,
+  onScanReceipt,
   isExtracting,
   isRecording,
   isTranscribing,
+  isScanning,
   recordingSeconds,
   maxSeconds,
 }: Props) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const trimmed = value.trim();
-    if (!trimmed || isExtracting) return;
+    if (!trimmed || isExtracting || isScanning) return;
     onSubmit(trimmed);
   }
 
@@ -74,7 +80,7 @@ export function ExpenseInputBar({
               isRecording ? "bg-rose-500" : "bv-mic-gradient"
             }`}
           >
-            {isTranscribing ? (
+            {isTranscribing || isScanning ? (
               <Loader2 className="h-8 w-8 animate-spin" />
             ) : isRecording ? (
               <Square className="h-6 w-6 fill-current" />
@@ -83,14 +89,6 @@ export function ExpenseInputBar({
             )}
           </span>
         </button>
-
-        <h2 className="text-base font-bold text-[#151238]">
-          {isTranscribing
-            ? "Transcribing your voice…"
-            : isRecording
-              ? `Listening… 0:${String(recordingSeconds).padStart(2, "0")} / 0:${maxSeconds}`
-              : "Tap to Speak Your Expense"}
-        </h2>
 
         <div
           className="hidden items-center gap-1.5 min-[380px]:flex"
@@ -107,24 +105,55 @@ export function ExpenseInputBar({
       </div>
 
       <h2 className="text-base font-bold text-[#151238]">
-        Tap to Speak Your Expense
+        {isScanning
+          ? "Scanning receipt…"
+          : isTranscribing
+            ? "Transcribing your voice…"
+            : isRecording
+              ? `Listening… 0:${String(recordingSeconds).padStart(2, "0")} / 0:${maxSeconds}`
+              : "Tap to Speak Your Expense"}
       </h2>
       <p className="mt-0.5 text-xs italic text-[#6B688A]">
         {PLACEHOLDERS[language] ?? PLACEHOLDERS.en}
       </p>
 
-      {/* Clean inline text input for typing right away */}
+      {/* Clean inline text input for typing right away + Scan Receipt button */}
       <form
         onSubmit={handleSubmit}
         className="mx-auto mt-5 flex w-full max-w-xl items-center gap-2 rounded-2xl border border-[#DFDCF2] bg-white p-1.5 shadow-sm focus-within:border-[#4B3BE0] focus-within:ring-2 focus-within:ring-[#4B3BE0]/15"
       >
         <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/jpeg,image/png,application/pdf"
+          capture="environment"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) onScanReceipt(file);
+          }}
+        />
+        <button
+          type="button"
+          disabled={isScanning || isExtracting || isTranscribing}
+          onClick={() => fileInputRef.current?.click()}
+          title="Scan receipt or bill (JPG, PNG, PDF)"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#ECEAFA] text-[#4B3BE0] transition hover:bg-[#DFDAF8] disabled:opacity-50"
+        >
+          {isScanning ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Camera className="h-4 w-4" />
+          )}
+        </button>
+        <input
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder="Or type your expense here…"
-          className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-[#151238] placeholder:text-[#8E8BA8] focus:outline-none"
-          disabled={isExtracting}
+          className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-[#151238] placeholder:text-[#8E8BA8] focus:outline-none"
+          disabled={isExtracting || isScanning}
         />
         <button
           type="submit"

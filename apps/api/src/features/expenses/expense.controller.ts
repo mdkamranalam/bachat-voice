@@ -7,10 +7,17 @@ import {
   updateExpenseSchema,
 } from "./expense.schema.js";
 import { expenseService } from "./expense.service.js";
+import { sarvamParseDocument } from "../../lib/sarvam.js";
 
 function parseOrThrow<T>(
-  schema: { safeParse: (data: unknown) => { success: true; data: T } | { success: false; error: { flatten: () => unknown } } },
-  data: unknown
+  schema: {
+    safeParse: (
+      data: unknown,
+    ) =>
+      | { success: true; data: T }
+      | { success: false; error: { flatten: () => unknown } };
+  },
+  data: unknown,
 ): T {
   const parsed = schema.safeParse(data);
   if (!parsed.success) {
@@ -34,7 +41,7 @@ export const expenseController = {
     try {
       const { transactions, sourceText } = parseOrThrow(
         confirmRequestSchema,
-        req.body
+        req.body,
       );
       const saved = await expenseService.confirmMany(transactions, sourceText);
       res.status(201).json({ expenses: saved });
@@ -69,6 +76,28 @@ export const expenseController = {
       const id = String(req.params.id);
       await expenseService.remove(id);
       res.status(204).send();
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async scanReceipt(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (!req.file) {
+        throw new HttpError(
+          400,
+          "Receipt image or PDF is required (field: receipt)",
+        );
+      }
+
+      const rawText = await sarvamParseDocument({
+        fileBuffer: req.file.buffer,
+        filename: req.file.originalname || "receipt.jpg",
+        mimeType: req.file.mimetype || "image/jpeg",
+      });
+
+      const extraction = await expenseService.extract(rawText.slice(0, 4000));
+      res.status(200).json({ rawText, ...extraction });
     } catch (err) {
       next(err);
     }

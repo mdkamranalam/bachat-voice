@@ -45,6 +45,7 @@ export function DashboardPage() {
   const [activeTab, setActiveTab] = useState<TabKey>("home");
   const [language, setLanguage] = useState<AppLanguage>("hi");
   const [isTranscribing, setIsTranscribing] = useState(false);
+  const [isScanning, setIsScanning] = useState(false);
 
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [spokenText, setSpokenText] = useState<string | null>(null);
@@ -230,6 +231,23 @@ export function DashboardPage() {
       );
     } finally {
       setIsExtracting(false);
+    }
+  }
+
+  async function handleScanReceipt(file: File) {
+    setIsScanning(true);
+    setError(null);
+    try {
+      const result = await expensesApi.scanReceipt(file);
+      setCandidates(result.transactions);
+      setExtractNotes(result.notes || undefined);
+      setNeedsClarification(result.needsClarification);
+      setSourceText(`Receipt: ${file.name}`);
+      showToast(`Scanned "${file.name}" — please review before saving!`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to scan receipt.");
+    } finally {
+      setIsScanning(false);
     }
   }
 
@@ -449,8 +467,10 @@ export function DashboardPage() {
                         if (isRecording) stopRecording();
                         else void startRecording();
                       }}
+                      onScanReceipt={(file) => void handleScanReceipt(file)}
                       isRecording={isRecording}
                       isTranscribing={isTranscribing}
+                      isScanning={isScanning}
                       recordingSeconds={seconds}
                       maxSeconds={maxSeconds}
                       isExtracting={isExtracting}

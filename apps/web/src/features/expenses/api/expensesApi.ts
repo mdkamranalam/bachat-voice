@@ -163,4 +163,13 @@ export const expensesApi = {
       body: JSON.stringify({ question, language, speak }),
     });
   },
+
+  scanReceipt(file: File): Promise<ExtractionResult & { rawText: string }> {
+    const form = new FormData();
+    form.append("receipt", file);
+    return apiRequest<ExtractionResult & { rawText: string }>(
+      "/api/expenses/scan-receipt",
+      { method: "POST", body: form },
+    );
+  },
 };

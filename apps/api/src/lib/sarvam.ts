@@ -189,3 +189,117 @@ export async function sarvamTranslate(options: {
 
   return data.translated_text;
 }
+
+type DocAiResultsResponse = {
+  status?: string;
+  documents?: Array<{
+    pages?: Array<{
+      blocks?: Array<{
+        text?: string;
+        reading_order?: number;
+      }>;
+    }>;
+  }>;
+};
+
+export async function sarvamParseDocument(options: {
+  fileBuffer: Buffer;
+  filename: string;
+  mimeType: string;
+}): Promise<string> {
+  const form = new FormData();
+  const blob = new Blob([new Uint8Array(options.fileBuffer)], {
+    type: options.mimeType,
+  });
+  form.append("file", blob, options.filename);
+
+  const submitRes = await fetch(`${SARVAM_BASE_URL}/doc-ai/v1/job/parse`, {
+    method: "POST",
+    headers: { "api-subscription-key": env.SARVAM_API_KEY },
+    body: form,
+    signal: AbortSignal.timeout(20_000),
+  });
+
+  if (!submitRes.ok) {
+    const errText = await submitRes.text().catch(() => "Unknown error");
+    throw new Error(
+      `Sarvam Document AI submit error (${submitRes.status}): ${errText}`,
+    );
+  }
+
+  const submitted = (await submitRes.json()) as { job_id?: string };
+  const jobId = submitted.job_id;
+  if (!jobId) {
+    throw new Error("Sarvam Document AI did not return a job_id");
+  }
+
+  const deadline = Date.now() + 45_000;
+  let status = "pending";
+
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 2000));
+
+    const statusRes = await fetch(
+      `${SARVAM_BASE_URL}/doc-ai/v1/job/${jobId}/status`,
+      {
+        headers: { "api-subscription-key": env.SARVAM_API_KEY },
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+
+    if (!statusRes.ok) {
+      const errText = await statusRes.text().catch(() => "Unknown error");
+      throw new Error(
+        `Sarvam Document AI status error (${statusRes.status}): ${errText}`,
+      );
+    }
+
+    const statusData = (await statusRes.json()) as { status?: string };
+    status = statusData.status ?? "unknown";
+
+    if (status === "completed" || status === "partially_completed") break;
+    if (status === "failed" || status === "rejected") {
+      throw new Error(`Document AI job ended with status: ${status}`);
+    }
+  }
+
+  if (status !== "completed" && status !== "partially_completed") {
+    throw new Error(`Document AI timed out (last status: ${status})`);
+  }
+
+  const resultsRes = await fetch(
+    `${SARVAM_BASE_URL}/doc-ai/v1/job/${jobId}/results`,
+    {
+      headers: { "api-subscription-key": env.SARVAM_API_KEY },
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+
+  if (!resultsRes.ok) {
+    const errText = await resultsRes.text().catch(() => "Unknown error");
+    throw new Error(
+      `Sarvam Document AI results error (${resultsRes.status}): ${errText}`,
+    );
+  }
+
+  const results = (await resultsRes.json()) as DocAiResultsResponse;
+  const lines: string[] = [];
+
+  for (const doc of results.documents ?? []) {
+    for (const page of doc.pages ?? []) {
+      const sorted = [...(page.blocks ?? [])].sort(
+        (a, b) => (a.reading_order ?? 0) - (b.reading_order ?? 0),
+      );
+      for (const block of sorted) {
+        if (block.text?.trim()) lines.push(block.text.trim());
+      }
+    }
+  }
+
+  const fullText = lines.join("\n").trim();
+  if (!fullText) {
+    throw new Error("Could not extract any readable text from the receipt.");
+  }
+
+  return fullText;
+}
